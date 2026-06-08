@@ -32,6 +32,7 @@ app/
     models.py          # imports every model so Alembic sees them
 alembic/               # migration environment + versions
 scripts/
+  create_domain.py     # scaffold a new domain (models/service/router/...)
   create_roles.py      # seed roles (admin, user, ...)
   create_superuser.py  # bootstrap the first admin (requires the admin role)
   create_permissions.py# create CRUD permissions for a model on the fly
@@ -133,8 +134,24 @@ async def list_things(): ...
 
 ## Adding a new domain
 
-1. Create `app/domains/<name>/models.py` and `service.py`.
-2. Import the model in `app/domains/models.py` so Alembic detects it.
-3. Add `app/api/<name>/{router,schemas}.py` and include the router in
-   `app/api/router.py`.
-4. Generate a migration: `uv run alembic revision --autogenerate -m "add <name>"`.
+Use the scaffolder — it generates the full vertical slice and wires it up:
+
+```bash
+uv run python -m scripts.create_domain product
+# --plural for irregular plurals:
+uv run python -m scripts.create_domain category --plural categories
+```
+
+This creates `app/domains/<plural>/{models,service}.py` and
+`app/api/<plural>/{router,schemas,dependencies}.py` (a permission-guarded CRUD
+router), registers the model in `app/domains/models.py`, and includes the router
+in `app/api/router.py`. Then:
+
+```bash
+uv run alembic revision --autogenerate -m "add <plural> table"
+uv run alembic upgrade head
+uv run python -m scripts.create_permissions <plural> --grant-to <role>
+```
+
+The generated model has a single `name` column as a starting point — edit it,
+add your real columns, then generate the migration.
